@@ -126,9 +126,9 @@ function showRecipe(recipe, output) {
   output.append(ingredientsList);
 
   const stepsList = document.createElement('ol');
-  (recipe.steps || []).forEach(step => {
+  (recipe.steps || []).forEach((step, index) => {
     const row = document.createElement('li');
-    row.textContent = cleanStep(step);
+    row.textContent = cleanStep(step, index);
     stepsList.append(row);
   });
   output.append(stepsList);
@@ -174,8 +174,10 @@ function saveRecipe(recipe) {
   form.submit();
 }
 
-function cleanStep(step) {
-  return String(step).replace(/^\s*(?:\d+(?:\.\d+)+|\d+)[.)]?\s+/, '');
+function cleanStep(step, index) {
+  const number = index + 1;
+  const prefix = new RegExp(`^\\s*${number}(?:[.)]\\s+|\\.${number}[.)]?\\s+)`);
+  return String(step).replace(prefix, '');
 }
 
 const chatForm = document.querySelector('#chat-form');
