@@ -40,4 +40,65 @@ if(loginForm){
   });
 }
 
+const signupForm=document.querySelector('form[action="/signup"]');
+if(signupForm){
+  const submitButton=signupForm.querySelector('button:not([type]),button[type="submit"]');
+  const signupMessage=document.createElement('div');signupMessage.className='alert alert-danger mt-3 d-none';signupMessage.setAttribute('role','alert');signupMessage.setAttribute('aria-live','assertive');
+  signupForm.insertBefore(signupMessage,submitButton||null);
+  signupForm.addEventListener('submit',async event=>{
+    event.preventDefault();signupMessage.classList.add('d-none');
+    const originalText=submitButton?.textContent;
+    if(submitButton){submitButton.disabled=true;submitButton.textContent='Creating account…';}
+    try{
+      const response=await fetch(signupForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(signupForm))});
+      const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
+      if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
+      signupMessage.textContent=result.error||(response.status===429?body||'Too many signup attempts. Try again later.':response.status===403?'This form expired. Refresh the page and try again.':'Please check the details and try again.');
+      signupMessage.classList.remove('d-none');
+    }catch{
+      signupMessage.textContent='Could not reach the website. Check your connection and try again.';signupMessage.classList.remove('d-none');
+    }finally{
+      if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText;}
+    }
+  });
+}
+
+const recipeForm=document.querySelector('form[enctype="multipart/form-data"]');
+if(recipeForm){
+  const submitButton=recipeForm.querySelector('button:not([type]),button[type="submit"]');
+  const recipeMessage=document.createElement('div');recipeMessage.className='alert alert-danger mt-3 d-none';recipeMessage.setAttribute('role','alert');recipeMessage.setAttribute('aria-live','assertive');
+  recipeForm.insertBefore(recipeMessage,submitButton||null);
+  recipeForm.addEventListener('submit',async event=>{
+    event.preventDefault();recipeMessage.classList.add('d-none');
+    const originalText=submitButton?.textContent;
+    if(submitButton){submitButton.disabled=true;submitButton.textContent='Saving recipe…';}
+    try{
+      const response=await fetch(recipeForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(recipeForm)});
+      const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
+      if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
+      recipeMessage.textContent=result.error||(response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'Could not save the recipe. Please check the details and try again.');
+      recipeMessage.classList.remove('d-none');
+    }catch{
+      recipeMessage.textContent='Could not reach the website. Your recipe details are still here; please try again.';recipeMessage.classList.remove('d-none');
+    }finally{
+      if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText;}
+    }
+  });
+}
+
+document.querySelectorAll('form[action^="/recipes/"][action$="/favorite"]').forEach(form=>{
+  const button=form.querySelector('button');if(!button)return;
+  const status=document.createElement('span');status.className='small text-muted ms-2';status.setAttribute('role','status');form.after(status);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();button.disabled=true;status.textContent='';status.classList.remove('text-danger');
+    try{
+      const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
+      const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
+      if(!response.ok||typeof result.favorited!=='boolean')throw new Error(result.error||(response.status===429?body:'Could not update favorites. Please try again.'));
+      button.classList.toggle('btn-primary',result.favorited);button.classList.toggle('btn-outline-primary',!result.favorited);button.textContent=result.favorited?'♥ Saved to favorites':'♡ Save to favorites';status.textContent=result.favorited?'Added to favorites.':'Removed from favorites.';
+    }catch(error){status.textContent=error.message||'Could not update favorites. Please try again.';status.classList.add('text-danger');}
+    finally{button.disabled=false;}
+  });
+});
+
 const shareButton=document.querySelector('#share-recipe');if(shareButton)shareButton.addEventListener('click',async()=>{const url=window.location.href,title=shareButton.dataset.title||'Recipe',status=document.querySelector('#share-status');try{if(navigator.share){await navigator.share({title,text:'Try this recipe: '+title,url});status.textContent='';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status.textContent='Recipe link copied!';}else{window.prompt('Copy this recipe link:',url);}}catch(error){if(error.name!=='AbortError'){window.prompt('Copy this recipe link:',url);}}});

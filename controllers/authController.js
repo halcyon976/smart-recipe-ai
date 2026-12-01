@@ -1,7 +1,36 @@
 // Signup, login, and logout handlers.
 const bcrypt = require('bcryptjs'); const users = require('../models/userModel'); const crypto=require('crypto'); const db=require('../db/pool'); const nodemailer=require('nodemailer');
 exports.signup = (req,res) => res.render('auth/signup',{title:'Create account'});
-exports.register = async (req,res,next) => { try { const name=req.body.name?.trim(), email=req.body.email?.trim().toLowerCase(), password=req.body.password || ''; if(!name || !email || password.length<8) { req.session.flash={type:'danger',message:'Enter your name, a valid email, and a password with at least 8 characters.'}; return res.redirect('/signup'); } const user=await users.create(name,email,await bcrypt.hash(password,12)); const token=crypto.randomBytes(32).toString('hex'),hash=crypto.createHash('sha256').update(token).digest('hex');await db.query('INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL \'24 hours\')',[user.id,hash]);const mail=nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT)||587,secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined});const base=(process.env.APP_BASE_URL||'http://localhost:3000').replace(/\/$/,'');await mail.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:email,subject:'Verify your Smart Recipe AI account',text:`Confirm your email address within 24 hours: ${base}/verify-email/${token}`});req.session.flash={type:'info',message:'Check your email for a verification link before logging in.'};res.redirect('/login'); } catch(e) { if(e.code==='23505') { req.session.flash={type:'danger',message:'An account with that email already exists.'}; return res.redirect('/signup'); }console.error('Signup verification email error:',e.message);req.session.flash={type:'danger',message:'We could not send the verification email. Please check the email service settings or try again later.'};res.redirect('/signup'); } };
+exports.register = async (req,res,next) => {
+  const wantsJson=req.accepts('json');
+  try {
+    const name=req.body.name?.trim(),email=req.body.email?.trim().toLowerCase(),password=req.body.password||'';
+    if(!name||name.length>100||!email||!/^\S+@\S+\.\S+$/.test(email)||password.length<8||password.length>128){
+      const message='Enter your name, a valid email, and a password with 8–128 characters.';
+      if(wantsJson)return res.status(400).json({error:message});
+      req.session.flash={type:'danger',message};return res.redirect('/signup');
+    }
+    const user=await users.create(name,email,await bcrypt.hash(password,12));
+    const token=crypto.randomBytes(32).toString('hex'),hash=crypto.createHash('sha256').update(token).digest('hex');
+    await db.query('INSERT INTO email_verification_tokens(user_id,token_hash,expires_at) VALUES($1,$2,NOW()+INTERVAL \'24 hours\')',[user.id,hash]);
+    const mail=nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT)||587,secure:process.env.SMTP_SECURE==='true',auth:process.env.SMTP_USER?{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD}:undefined});
+    const base=(process.env.APP_BASE_URL||'http://localhost:3000').replace(/\/$/,'');
+    await mail.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:email,subject:'Verify your Smart Recipe AI account',text:`Confirm your email address within 24 hours: ${base}/verify-email/${token}`});
+    req.session.flash={type:'info',message:'Check your email for a verification link before logging in.'};
+    if(wantsJson)return res.json({redirect:'/login'});
+    res.redirect('/login');
+  } catch(e) {
+    if(e.code==='23505'){
+      const message='An account with that email already exists.';
+      if(wantsJson)return res.status(409).json({error:message});
+      req.session.flash={type:'danger',message};return res.redirect('/signup');
+    }
+    console.error('Signup verification email error:',e.message);
+    const message='We could not send the verification email. Please check the email service settings or try again later.';
+    if(wantsJson)return res.status(503).json({error:message});
+    req.session.flash={type:'danger',message};res.redirect('/signup');
+  }
+};
 exports.login = (req,res) => res.render('auth/login',{title:'Log in'});
 exports.verifyEmail=async(req,res)=>{try{const hash=crypto.createHash('sha256').update(String(req.params.token)).digest('hex');const row=(await db.query('DELETE FROM email_verification_tokens WHERE token_hash=$1 AND expires_at>NOW() RETURNING user_id',[hash])).rows[0];if(!row){req.session.flash={type:'danger',message:'That verification link is invalid or expired. Please sign up again or contact support.'};return res.redirect('/signup');}await db.query('UPDATE users SET email_verified=TRUE WHERE id=$1',[row.user_id]);req.session.flash={type:'success',message:'Email verified! You can now log in.'};res.redirect('/login');}catch(e){console.error(e.message);res.redirect('/signup');}};
 exports.logout = (req,res,next) => req.logout(err=>{ if(err)return next(err); req.session.destroy(()=>res.redirect('/')); });
