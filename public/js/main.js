@@ -17,4 +17,27 @@ document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
   button.addEventListener('click',()=>{const visible=input.type==='password';input.type=visible?'text':'password';button.setAttribute('aria-label',visible?'Hide password':'Show password');button.setAttribute('aria-pressed',String(visible));button.title=visible?'Hide password':'Show password';});
 });
 
+const loginForm=document.querySelector('form[action="/login"]');
+if(loginForm){
+  const submitButton=loginForm.querySelector('button:not([type]),button[type="submit"]');
+  const loginMessage=document.createElement('div');loginMessage.className='alert alert-danger mt-3 d-none';loginMessage.setAttribute('role','alert');loginMessage.setAttribute('aria-live','assertive');
+  loginForm.insertBefore(loginMessage,submitButton||null);
+  loginForm.addEventListener('submit',async event=>{
+    event.preventDefault();loginMessage.classList.add('d-none');
+    const originalText=submitButton?.textContent;
+    if(submitButton){submitButton.disabled=true;submitButton.textContent='Checking…';}
+    try{
+      const response=await fetch(loginForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(loginForm))});
+      const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
+      if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
+      loginMessage.textContent=result.error||(response.status===429?body||'Too many login attempts. Wait a little and try again.':response.status===403?'This form expired. Refresh the page and try again.':'Email or password is incorrect.');
+      loginMessage.classList.remove('d-none');
+    }catch{
+      loginMessage.textContent='Could not reach the website. Check your connection and try again.';loginMessage.classList.remove('d-none');
+    }finally{
+      if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText;}
+    }
+  });
+}
+
 const shareButton=document.querySelector('#share-recipe');if(shareButton)shareButton.addEventListener('click',async()=>{const url=window.location.href,title=shareButton.dataset.title||'Recipe',status=document.querySelector('#share-status');try{if(navigator.share){await navigator.share({title,text:'Try this recipe: '+title,url});status.textContent='';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status.textContent='Recipe link copied!';}else{window.prompt('Copy this recipe link:',url);}}catch(error){if(error.name!=='AbortError'){window.prompt('Copy this recipe link:',url);}}});
