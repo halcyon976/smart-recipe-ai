@@ -15,6 +15,7 @@ exports.csrfProtection=(req,res,next)=>{
   if(matches)return next();
   return res.status(403).render('errors/error',{title:'Please refresh the page',message:'This form expired or could not be verified. Go back, refresh, and try again.'});
 };
+exports.wantsJson=req=>(req.get('accept')||'').split(',').some(type=>type.split(';')[0].trim().toLowerCase()==='application/json');
 
 exports.loginLimiter=rateLimit({windowMs:15*60*1000,limit:10,keyGenerator:req=>`${ipKeyGenerator(req.ip)}:${String(req.body?.email||'').trim().toLowerCase()||'no-email'}`,standardHeaders:true,legacyHeaders:false,message:'Too many login attempts for this email from this network. Wait 15 minutes and try again.'});
 exports.signupLimiter=rateLimit({windowMs:60*60*1000,limit:10,standardHeaders:true,legacyHeaders:false,message:'Too many signup attempts. Try again later.'});
@@ -32,7 +33,7 @@ exports.validateRecipe=(req,res,next)=>{
   if(!looksLikeText(title,1,1,3)||ingredientLines.length<2||!looksLikeText(ingredients,3,2,8)||!looksLikeText(steps,6,4,18))return recipeValidationError(req,res,'Please add a real recipe','Use a readable recipe title, at least two ingredient entries, and clear cooking instructions. Repeated or random text cannot be shared.');
   req.body={...req.body,title,ingredients,steps,cooking_time:cookingTime,difficulty,cuisine,tags:String(req.body.tags||'').split(',').map(tag=>tag.trim().slice(0,30)).filter(Boolean).slice(0,12)};next();
 };
-function recipeValidationError(req,res,title,message){if(req.accepts('json'))return res.status(400).json({error:message});return res.status(400).render('errors/error',{title,message});}
+function recipeValidationError(req,res,title,message){if(exports.wantsJson(req))return res.status(400).json({error:message});return res.status(400).render('errors/error',{title,message});}
 function looksLikeText(value,minWords,minUnique,minLetters){const words=(String(value).toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);const letters=(String(value).match(/\p{L}/gu)||[]);if(words.length<minWords||new Set(words).size<minUnique||letters.length<minLetters||/(.)\1{4,}/iu.test(value))return false;const latin=String(value).match(/[a-z]/gi)||[];if(latin.length>=8){const vowels=String(value).match(/[aeiou]/gi)||[];if(vowels.length/latin.length<.18)return false;}return true;}
 function normalizeProfanityText(value){return String(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[013457@$!]/g,char=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s','!':'i'}[char])).replace(/[^\p{L}\p{N}\s]/gu,' ');}
 function containsProfanity(values){const normalized=values.filter(value=>value!==undefined&&value!==null).map(normalizeProfanityText).join(' ');return (normalized.match(/[\p{L}\p{N}]+/gu)||[]).some(word=>profanityWords.has(word));}

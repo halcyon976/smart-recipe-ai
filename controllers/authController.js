@@ -1,8 +1,8 @@
 // Signup, login, and logout handlers.
-const bcrypt = require('bcryptjs'); const users = require('../models/userModel'); const crypto=require('crypto'); const db=require('../db/pool'); const nodemailer=require('nodemailer');
+const bcrypt = require('bcryptjs'); const users = require('../models/userModel'); const crypto=require('crypto'); const db=require('../db/pool'); const nodemailer=require('nodemailer'); const security=require('../middleware/security');
 exports.signup = (req,res) => res.render('auth/signup',{title:'Create account'});
 exports.register = async (req,res,next) => {
-  const wantsJson=req.accepts('json');
+  const wantsJson=security.wantsJson(req);
   try {
     const name=req.body.name?.trim(),email=req.body.email?.trim().toLowerCase(),password=req.body.password||'';
     if(!name||name.length>100||!email||!/^\S+@\S+\.\S+$/.test(email)||password.length<8||password.length>128){
