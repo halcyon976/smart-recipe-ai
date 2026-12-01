@@ -128,7 +128,7 @@ function showRecipe(recipe, output) {
   const stepsList = document.createElement('ol');
   (recipe.steps || []).forEach(step => {
     const row = document.createElement('li');
-    row.textContent = step;
+    row.textContent = cleanStep(step);
     stepsList.append(row);
   });
   output.append(stepsList);
@@ -159,7 +159,7 @@ function saveRecipe(recipe) {
     difficulty: 'Easy',
     cuisine: 'AI generated',
     ingredients: recipe.ingredients.join('\n'),
-    steps: recipe.steps.join('\n'),
+    steps: recipe.steps.map(cleanStep).join('\n'),
     tags: 'AI generated'
   };
 
@@ -172,6 +172,10 @@ function saveRecipe(recipe) {
   });
   document.body.append(form);
   form.submit();
+}
+
+function cleanStep(step) {
+  return String(step).replace(/^\s*(?:\d+(?:\.\d+)+|\d+)[.)]?\s+/, '');
 }
 
 const chatForm = document.querySelector('#chat-form');

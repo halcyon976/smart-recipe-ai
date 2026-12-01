@@ -6,3 +6,5 @@
 .favorite-heart{color:#dc3545;font-size:.9em;vertical-align:.08em}
 
 .navbar .nav-link.active{color:#a74616;font-weight:700;background:#fff0df;border-radius:.55rem}.navbar .nav-link{margin:.1rem .12rem}
+
+.password-toggle-wrap{position:relative}.password-toggle-input{padding-right:3rem!important}.password-toggle{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2rem;height:2rem;border:0;border-radius:.45rem;background:transparent;color:var(--muted)}.password-toggle:hover{background:#f6eee7;color:var(--ink)}.password-toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px}.password-toggle svg{width:1.2rem;height:1.2rem}.password-eye-slash{display:none}.password-toggle[aria-pressed="true"] .password-eye-slash{display:block}input[type="password"]::-ms-reveal{display:none}

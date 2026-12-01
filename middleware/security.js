@@ -1,6 +1,6 @@
 // Security helpers for browser forms, API requests, and request throttling.
 const crypto=require('crypto');
-const {rateLimit}=require('express-rate-limit');
+const {rateLimit,ipKeyGenerator}=require('express-rate-limit');
 
 exports.addCsrfToken=(req,res,next)=>{
   if(!req.session.csrfToken)req.session.csrfToken=crypto.randomBytes(32).toString('hex');
@@ -16,7 +16,7 @@ exports.csrfProtection=(req,res,next)=>{
   return res.status(403).render('errors/error',{title:'Please refresh the page',message:'This form expired or could not be verified. Go back, refresh, and try again.'});
 };
 
-exports.loginLimiter=rateLimit({windowMs:15*60*1000,limit:10,standardHeaders:true,legacyHeaders:false,message:'Too many login attempts. Wait 15 minutes and try again.'});
+exports.loginLimiter=rateLimit({windowMs:15*60*1000,limit:10,keyGenerator:req=>`${ipKeyGenerator(req.ip)}:${String(req.body?.email||'').trim().toLowerCase()||'no-email'}`,standardHeaders:true,legacyHeaders:false,message:'Too many login attempts for this email from this network. Wait 15 minutes and try again.'});
 exports.signupLimiter=rateLimit({windowMs:60*60*1000,limit:10,standardHeaders:true,legacyHeaders:false,message:'Too many signup attempts. Try again later.'});
 exports.passwordResetLimiter=rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:true,legacyHeaders:false,message:'Too many reset requests. Try again later.'});
 exports.aiLimiter=rateLimit({windowMs:60*60*1000,limit:30,standardHeaders:true,legacyHeaders:false,message:'You have reached the hourly AI limit. Try again later.'});
