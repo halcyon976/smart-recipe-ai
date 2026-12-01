@@ -2,6 +2,7 @@
 const csrfToken=document.querySelector('meta[name="csrf-token"]')?.content||'';
 document.querySelectorAll('form[method="post" i]').forEach(form=>{if(!form.querySelector('input[name="_csrf"]')){const input=document.createElement('input');input.type='hidden';input.name='_csrf';input.value=csrfToken;form.append(input);}});
 document.querySelectorAll('form[data-confirm]').forEach(form=>form.addEventListener('submit',event=>{if(!window.confirm(form.dataset.confirm))event.preventDefault();}));
+function readableError(value,fallback){if(typeof value==='string'&&value.trim()&&value.trim()!=='[object Object]')return value;if(Array.isArray(value)){const parts=value.map(item=>readableError(item,'')).filter(Boolean);if(parts.length)return parts.join(' ');}if(value&&typeof value==='object'){for(const key of ['message','detail','error','msg'])if(typeof value[key]==='string'&&value[key].trim()&&value[key].trim()!=='[object Object]')return value[key];}return fallback;}
 
 document.querySelectorAll('input[type="password"]').forEach((input,index)=>{
   const wrapper=document.createElement('div');wrapper.className='password-toggle-wrap';
@@ -30,7 +31,7 @@ if(loginForm){
       const response=await fetch(loginForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(loginForm))});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
       if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
-      loginMessage.textContent=result.error||(response.status===429?body||'Too many login attempts. Wait a little and try again.':response.status===403?'This form expired. Refresh the page and try again.':'Email or password is incorrect.');
+      loginMessage.textContent=readableError(result.error,response.status===429?body||'Too many login attempts. Wait a little and try again.':response.status===403?'This form expired. Refresh the page and try again.':'Email or password is incorrect.');
       loginMessage.classList.remove('d-none');
     }catch{
       loginMessage.textContent='Could not reach the website. Check your connection and try again.';loginMessage.classList.remove('d-none');
@@ -53,7 +54,7 @@ if(signupForm){
       const response=await fetch(signupForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(signupForm))});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
       if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
-      signupMessage.textContent=result.error||(response.status===429?body||'Too many signup attempts. Try again later.':response.status===403?'This form expired. Refresh the page and try again.':'Please check the details and try again.');
+      signupMessage.textContent=readableError(result.error,response.status===429?body||'Too many signup attempts. Try again later.':response.status===403?'This form expired. Refresh the page and try again.':'Please check the details and try again.');
       signupMessage.classList.remove('d-none');
     }catch{
       signupMessage.textContent='Could not reach the website. Check your connection and try again.';signupMessage.classList.remove('d-none');
@@ -76,7 +77,7 @@ if(recipeForm){
       const response=await fetch(recipeForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(recipeForm)});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
       if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
-      recipeMessage.textContent=result.error||(response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'Could not save the recipe. Please check the details and try again.');
+      recipeMessage.textContent=readableError(result.error,response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'The recipe could not be saved. Check that the photo is a JPG, PNG, WebP, or GIF under 5 MB, then review the recipe details and try again.');
       recipeMessage.classList.remove('d-none');
     }catch{
       recipeMessage.textContent='Could not reach the website. Your recipe details are still here; please try again.';recipeMessage.classList.remove('d-none');
@@ -94,7 +95,7 @@ document.querySelectorAll('form[action^="/recipes/"][action$="/favorite"]').forE
     try{
       const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
-      if(!response.ok||typeof result.favorited!=='boolean')throw new Error(result.error||(response.status===429?body:'Could not update favorites. Please try again.'));
+      if(!response.ok||typeof result.favorited!=='boolean')throw new Error(readableError(result.error,response.status===429?body:'Could not update favorites. Please try again.'));
       button.classList.toggle('btn-primary',result.favorited);button.classList.toggle('btn-outline-primary',!result.favorited);button.textContent=result.favorited?'♥ Saved to favorites':'♡ Save to favorites';status.textContent=result.favorited?'Added to favorites.':'Removed from favorites.';
     }catch(error){status.textContent=error.message||'Could not update favorites. Please try again.';status.classList.add('text-danger');}
     finally{button.disabled=false;}
