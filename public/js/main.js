@@ -77,7 +77,8 @@ if(recipeForm){
       const response=await fetch(recipeForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(recipeForm)});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
       if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
-      recipeMessage.textContent=readableError(result.error,response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'The recipe could not be saved. Check that the photo is a JPG, PNG, WebP, or GIF under 5 MB, then review the recipe details and try again.');
+      const tooLarge=response.status===413||/REQUEST_ENTITY_TOO_LARGE|FUNCTION_PAYLOAD_TOO_LARGE|Payload Too Large/i.test(body);
+      recipeMessage.textContent=tooLarge?'Image too large. Choose an image under 5 MB.':readableError(result.error,response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'The recipe could not be saved. Check that the photo is a JPG, PNG, WebP, or GIF under 5 MB, then review the recipe details and try again.');
       recipeMessage.classList.remove('d-none');
     }catch{
       recipeMessage.textContent='Could not reach the website. Your recipe details are still here; please try again.';recipeMessage.classList.remove('d-none');
