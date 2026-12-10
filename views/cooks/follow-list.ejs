@@ -1,0 +1,35 @@
+<span class="eyebrow">COOK PROFILE</span>
+<h1><%= cook.name %></h1>
+<nav class="nav nav-pills my-3" aria-label="Cook follower lists">
+  <a class="nav-link <%= type==='followers'?'active':'' %>" href="/cooks/<%= cook.id %>/followers" <%= type==='followers'?'aria-current="page"':'' %>>Followers</a>
+  <a class="nav-link <%= type==='following'?'active':'' %>" href="/cooks/<%= cook.id %>/following" <%= type==='following'?'aria-current="page"':'' %>>Following</a>
+</nav>
+
+<h2 class="h4 mb-3"><%= type==='followers'?'Followers':'Following' %> <span class="text-muted">(<%= total %>)</span></h2>
+<% if (people.length) { %>
+  <div class="d-grid gap-2">
+    <% people.forEach(person => { %>
+      <a class="form-panel text-decoration-none text-reset d-flex justify-content-between align-items-center" href="/cooks/<%= person.id %>">
+        <span>
+          <strong><%= person.name %></strong>
+          <% if (person.bio) { %><span class="d-block small text-muted"><%= person.bio %></span><% } %>
+        </span>
+        <span class="small text-muted">View profile →</span>
+      </a>
+    <% }) %>
+  </div>
+  <% if (pageCount>1) { %>
+    <div class="d-flex justify-content-between align-items-center mt-4">
+      <span class="small text-muted">Showing <%= (currentPage-1)*pageSize+1 %>–<%= Math.min(currentPage*pageSize,total) %> of <%= total %></span>
+      <div class="d-flex gap-2">
+        <% if (currentPage>1) { %><a class="btn btn-outline-secondary btn-sm" href="?page=<%= currentPage-1 %>">Previous</a><% } %>
+        <% if (currentPage<pageCount) { %><a class="btn btn-outline-secondary btn-sm" href="?page=<%= currentPage+1 %>">Next</a><% } %>
+      </div>
+    </div>
+  <% } %>
+<% } else { %>
+  <div class="empty-state">
+    <h2>No <%= type %> yet</h2>
+    <p><%= type==='followers'?'When cooks follow this profile, they will appear here.':'Cooks followed by this profile will appear here.' %></p>
+  </div>
+<% } %>
