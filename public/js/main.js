@@ -139,8 +139,10 @@ function makeCommentNode(comment,isReply=false){
   if(!isReply&&comment.pinned_at){const badge=document.createElement('span');badge.className='badge text-bg-warning ms-1';badge.dataset.pinnedLabel='';badge.textContent='Pinned by recipe owner';header.append(badge);}
   const body=document.createElement('p');body.className='comment-body mb-2';body.textContent=comment.body;
   const actions=document.createElement('div');actions.className='d-flex flex-wrap align-items-center gap-2';
-  const like=document.createElement('button');like.className=comment.liked_by_me?'btn btn-sm btn-danger':'btn btn-sm btn-outline-danger';like.type='button';like.dataset.commentLike='';like.dataset.url=`${window.location.pathname}/comments/${comment.id}/like`;like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.innerHTML=`<span aria-hidden="true">♥</span> <span data-like-count>${Number(comment.like_count)||0}</span>`;actions.append(like);
-  if(!isReply){
+  if(comments?.dataset.canInteract==='true'){
+    const like=document.createElement('button');like.className=comment.liked_by_me?'btn btn-sm btn-danger':'btn btn-sm btn-outline-danger';like.type='button';like.dataset.commentLike='';like.dataset.url=`${window.location.pathname}/comments/${comment.id}/like`;like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.innerHTML=`<span aria-hidden="true">♥</span> <span data-like-count>${Number(comment.like_count)||0}</span>`;actions.append(like);
+  }else{const hearts=document.createElement('span');hearts.className='small text-muted';hearts.dataset.liveHeartCount='';hearts.textContent=`♥ ${Number(comment.like_count)||0}`;actions.append(hearts);}
+  if(!isReply&&comments?.dataset.canInteract==='true'){
     const details=document.createElement('details');details.className='comment-reply-control';
     const summary=document.createElement('summary');summary.className='btn btn-sm btn-outline-secondary';summary.textContent='Reply';details.append(summary);
     const form=document.createElement('form');form.className='mt-2';form.method='post';form.action=`${window.location.pathname}/comments`;form.dataset.replyForm='';
@@ -160,6 +162,51 @@ function makeCommentNode(comment,isReply=false){
   return article;
 }
 
+const commentsContainer=document.querySelector('#recipe-comments');
+const knownCommentIds=new Set(commentsContainer?[...commentsContainer.querySelectorAll('[data-comment-id]')].map(node=>String(node.dataset.commentId)):[]);
+
+function syncCommentNode(comment,isReply=false){
+  const existing=document.getElementById(`comment-${comment.id}`);
+  const card=existing||makeCommentNode(comment,isReply);
+  card.dataset.createdAt=comment.created_at;
+  const body=card.querySelector(':scope > .comment-body');if(body)body.textContent=comment.body;
+  const header=card.querySelector(':scope > p');
+  let pinBadge=card.querySelector('[data-pinned-label]');
+  if(!isReply&&comment.pinned_at){card.classList.add('comment-pinned');if(!pinBadge){pinBadge=document.createElement('span');pinBadge.className='badge text-bg-warning ms-1';pinBadge.dataset.pinnedLabel='';pinBadge.textContent='Pinned by recipe owner';(header||card.querySelector('p'))?.append(pinBadge);}}
+  else if(!isReply){card.classList.remove('comment-pinned');pinBadge?.remove();}
+  const like=card.querySelector('[data-comment-like]');
+  if(like){like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.classList.toggle('btn-danger',Boolean(comment.liked_by_me));like.classList.toggle('btn-outline-danger',!comment.liked_by_me);const count=like.querySelector('[data-like-count]');if(count)count.textContent=Number(comment.like_count)||0;}
+  else{const count=card.querySelector(':scope > div [data-live-heart-count]');if(count)count.textContent=`♥ ${Number(comment.like_count)||0}`;}
+  const pin=card.querySelector('[data-comment-pin]');if(pin){pin.dataset.pinned=String(Boolean(comment.pinned_at));pin.setAttribute('aria-pressed',String(Boolean(comment.pinned_at)));pin.textContent=comment.pinned_at?'Unpin':'Pin comment';}
+  if(!isReply&&Array.isArray(comment.replies)&&comment.replies.length){let replies=card.querySelector(':scope > .comment-replies');if(!replies){replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';card.append(replies);}for(const reply of comment.replies){const isNew=!document.getElementById(`comment-${reply.id}`);replies.append(syncCommentNode(reply,true));if(isNew)knownCommentIds.add(String(reply.id));}}
+  return card;
+}
+
+async function refreshRecipeComments(){
+  const list=document.querySelector('#recipe-comments');if(!list||document.hidden)return;
+  try{
+    const response=await fetch(`${window.location.pathname}/comments`,{credentials:'same-origin',headers:{'Accept':'application/json'}});
+    if(!response.ok)return;
+    const result=await response.json();if(!Array.isArray(result.comments))return;
+    list.querySelector('[data-no-comments]')?.remove();
+    const newPeople=[];
+    for(const comment of result.comments){
+      if(!knownCommentIds.has(String(comment.id))){knownCommentIds.add(String(comment.id));newPeople.push(comment.author_name);}
+      for(const reply of comment.replies||[]){if(!knownCommentIds.has(String(reply.id))){knownCommentIds.add(String(reply.id));newPeople.push(reply.author_name);}}
+      list.append(syncCommentNode(comment,false));
+    }
+    const liveStatus=document.querySelector('#comment-live-status');
+    if(newPeople.length&&liveStatus){const names=[...new Set(newPeople)];liveStatus.textContent=names.length===1?`${names[0]} added a comment or reply.`:'New comments or replies have arrived.';}
+  }catch{
+    // A temporary network failure should not interrupt reading or writing comments.
+  }
+}
+
+if(commentsContainer){
+  let pollRunning=false;
+  window.setInterval(async()=>{if(pollRunning||document.hidden)return;pollRunning=true;try{await refreshRecipeComments();}finally{pollRunning=false;}},5000);
+}
+
 document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!(form instanceof HTMLFormElement)||(!form.matches('[data-comment-form]')&&!form.matches('[data-reply-form]')))return;
@@ -173,6 +220,7 @@ document.addEventListener('submit',async event=>{
     const responseText=await response.text();let result={};try{result=JSON.parse(responseText);}catch{}
     if(!response.ok||!result.comment)throw new Error(readableError(result.error,response.status===429?responseText:'The comment could not be posted. Please try again.'));
     const parentId=form.querySelector('[name="parent_comment_id"]')?.value;
+    knownCommentIds.add(String(result.comment.id));
     if(parentId){
       const parent=comments.querySelector(`[data-comment-id="${CSS.escape(parentId)}"]`);if(!parent)throw new Error('Reply posted, but the comment list could not update. Refresh to see it.');
       let replies=parent.querySelector(':scope > .comment-replies');if(!replies){replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';parent.append(replies);}replies.append(makeCommentNode(result.comment,true));

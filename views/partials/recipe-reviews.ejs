@@ -18,9 +18,10 @@
     </form>
   <% } %>
   <h3 class="h5">Comments</h3>
-  <div id="recipe-comments" class="d-grid gap-3" data-can-pin="<%= currentUser&&Number(currentUser.id)===Number(recipe.user_id)?'true':'false' %>">
+  <div id="recipe-comments" class="d-grid gap-3" data-can-interact="<%= currentUser?'true':'false' %>" data-can-pin="<%= currentUser&&Number(currentUser.id)===Number(recipe.user_id)?'true':'false' %>">
     <% if(comments.length){ %><% comments.forEach(comment=>{ %>
       <%- include('recipe-comment',{comment,recipe,isReply:false}) %>
     <% }) %><% }else{ %><p class="text-muted" data-no-comments>No comments yet.</p><% } %>
   </div>
+  <span id="comment-live-status" class="visually-hidden" role="status" aria-live="polite"></span>
 </section>
