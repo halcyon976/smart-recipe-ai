@@ -13,7 +13,7 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <label class="form-label" for="comment-body">Leave a comment</label>
       <textarea class="form-control mb-2" id="comment-body" name="body" maxlength="1000" rows="3" required></textarea>
-      <button class="btn btn-primary">Post comment</button>
+      <button class="btn btn-primary" type="submit">Post comment</button>
       <span class="small text-muted ms-2" data-comment-status role="status" aria-live="polite"></span>
     </form>
   <% } %>

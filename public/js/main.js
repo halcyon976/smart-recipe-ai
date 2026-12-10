@@ -210,9 +210,9 @@ if(commentsContainer){
 document.addEventListener('submit',async event=>{
   const form=event.target;
   if(!(form instanceof HTMLFormElement)||(!form.matches('[data-comment-form]')&&!form.matches('[data-reply-form]')))return;
-  event.preventDefault();
-  const input=form.querySelector('textarea[name="body"]'),button=form.querySelector('button[type="submit"]'),status=form.querySelector('[data-comment-status]'),comments=document.querySelector('#recipe-comments');
+  const input=form.querySelector('textarea[name="body"]'),button=form.querySelector('button[type="submit"],button:not([type])'),status=form.querySelector('[data-comment-status]'),comments=document.querySelector('#recipe-comments');
   if(!input||!button||!comments)return;
+  event.preventDefault();
   if(!input.value.trim()){input.focus();return;}
   const previousText=button.textContent;button.disabled=true;button.textContent='Posting…';if(status){status.textContent='';status.classList.remove('text-danger');}
   try{
