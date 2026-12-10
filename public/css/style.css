@@ -72,3 +72,11 @@ html[data-bs-theme="dark"] .rating-stars input:checked~label,
 html[data-bs-theme="dark"] .rating-stars label:hover,
 html[data-bs-theme="dark"] .rating-stars label:hover~label{color:#f5c451}
 html[data-bs-theme="dark"] ::selection{background:#8a4928;color:#fff}
+.comment-card{background:var(--bs-body-bg);overflow-wrap:anywhere}
+.comment-pinned{border-color:#e2a700!important;box-shadow:inset 3px 0 #e2a700}
+.comment-replies{border-color:#d9cec4!important}
+.comment-reply-control summary{list-style:none;cursor:pointer}
+.comment-reply-control summary::-webkit-details-marker{display:none}
+.comment-reply-control[open] summary{margin-bottom:.25rem}
+html[data-bs-theme="dark"] .comment-pinned{border-color:#f5c451!important;box-shadow:inset 3px 0 #f5c451}
+html[data-bs-theme="dark"] .comment-replies{border-color:#62574f!important}

@@ -130,41 +130,76 @@ document.querySelectorAll('form[action^="/recipes/"][action$="/favorite"]').forE
 
 const shareButton=document.querySelector('#share-recipe');if(shareButton)shareButton.addEventListener('click',async()=>{const url=window.location.href,title=shareButton.dataset.title||'Recipe',status=document.querySelector('#share-status');try{if(navigator.share){await navigator.share({title,text:'Try this recipe: '+title,url});status.textContent='';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status.textContent='Recipe link copied!';}else{window.prompt('Copy this recipe link:',url);}}catch(error){if(error.name!=='AbortError'){window.prompt('Copy this recipe link:',url);}}});
 
-document.querySelectorAll('[data-comment-form]').forEach(form=>{
-  const button=form.querySelector('button[type="submit"],button:not([type])');
-  const input=form.querySelector('textarea[name="body"]');
-  const status=form.querySelector('[data-comment-status]');
+function makeCommentNode(comment,isReply=false){
   const comments=document.querySelector('#recipe-comments');
-  if(!button||!input||!comments)return;
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();
-    if(!input.value.trim()){input.focus();return;}
-    const previousText=button.textContent;
-    button.disabled=true;
-    button.textContent='Posting…';
-    if(status){status.textContent='';status.classList.remove('text-danger');}
-    try{
-      const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
-      const responseText=await response.text();let result={};try{result=JSON.parse(responseText);}catch{}
-      if(!response.ok||!result.comment)throw new Error(readableError(result.error,response.status===429?responseText:'The comment could not be posted. Please try again.'));
-      comments.querySelector('[data-no-comments]')?.remove();
-      const article=document.createElement('article');article.className='border rounded p-3';
-      const heading=document.createElement('p');heading.className='mb-1';
-      const author=document.createElement('strong');author.textContent=result.comment.author_name;
-      const date=document.createElement('span');date.className='small text-muted';
-      const dateValue=new Date(result.comment.created_at);date.textContent=Number.isNaN(dateValue.getTime())?'':` ${dateValue.toLocaleDateString()}`;
-      heading.append(author,date);
-      const body=document.createElement('p');body.className='mb-0';body.textContent=result.comment.body;
-      article.append(heading,body);comments.prepend(article);
-      input.value='';
-      if(status)status.textContent='Comment posted.';
-    }catch(error){
-      if(status){status.textContent=error.message||'The comment could not be posted. Please try again.';status.classList.add('text-danger');}
-    }finally{
-      button.disabled=false;
-      button.textContent=previousText;
+  const article=document.createElement('article');article.className=`comment-card border rounded p-3${isReply?' comment-reply':''}`;article.id=`comment-${comment.id}`;article.dataset.commentId=comment.id;article.dataset.createdAt=comment.created_at;
+  const header=document.createElement('p');header.className='mb-1';
+  const author=document.createElement('strong');author.textContent=comment.author_name;
+  const date=document.createElement('span');date.className='small text-muted';const when=new Date(comment.created_at);date.textContent=Number.isNaN(when.getTime())?'':` ${when.toLocaleDateString()}`;header.append(author,date);
+  if(!isReply&&comment.pinned_at){const badge=document.createElement('span');badge.className='badge text-bg-warning ms-1';badge.dataset.pinnedLabel='';badge.textContent='Pinned by recipe owner';header.append(badge);}
+  const body=document.createElement('p');body.className='comment-body mb-2';body.textContent=comment.body;
+  const actions=document.createElement('div');actions.className='d-flex flex-wrap align-items-center gap-2';
+  const like=document.createElement('button');like.className=comment.liked_by_me?'btn btn-sm btn-danger':'btn btn-sm btn-outline-danger';like.type='button';like.dataset.commentLike='';like.dataset.url=`${window.location.pathname}/comments/${comment.id}/like`;like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.innerHTML=`<span aria-hidden="true">♥</span> <span data-like-count>${Number(comment.like_count)||0}</span>`;actions.append(like);
+  if(!isReply){
+    const details=document.createElement('details');details.className='comment-reply-control';
+    const summary=document.createElement('summary');summary.className='btn btn-sm btn-outline-secondary';summary.textContent='Reply';details.append(summary);
+    const form=document.createElement('form');form.className='mt-2';form.method='post';form.action=`${window.location.pathname}/comments`;form.dataset.replyForm='';
+    const token=document.createElement('input');token.type='hidden';token.name='_csrf';token.value=csrfToken;
+    const parent=document.createElement('input');parent.type='hidden';parent.name='parent_comment_id';parent.value=comment.id;
+    const textarea=document.createElement('textarea');textarea.className='form-control mb-2';textarea.name='body';textarea.rows=2;textarea.maxLength=1000;textarea.required=true;textarea.placeholder='Write a reply';textarea.setAttribute('aria-label',`Reply to ${comment.author_name}`);
+    const post=document.createElement('button');post.className='btn btn-primary btn-sm';post.type='submit';post.textContent='Post reply';
+    const status=document.createElement('span');status.className='small text-muted ms-2';status.dataset.commentStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    form.append(token,parent,textarea,post,status);details.append(form);actions.append(details);
+  }
+  if(!isReply&&comments?.dataset.canPin==='true'){
+    const pin=document.createElement('button');pin.className='btn btn-sm btn-outline-secondary';pin.type='button';pin.dataset.commentPin='';pin.dataset.url=`${window.location.pathname}/comments/${comment.id}/pin`;pin.dataset.pinned='false';pin.setAttribute('aria-pressed','false');pin.textContent='Pin comment';actions.append(pin);
+  }
+  const status=document.createElement('span');status.className='small text-muted';status.dataset.commentActionStatus='';status.setAttribute('role','status');status.setAttribute('aria-live','polite');actions.append(status);
+  article.append(header,body,actions);
+  if(!isReply&&comment.replies?.length){const replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';for(const reply of comment.replies)replies.append(makeCommentNode(reply,true));article.append(replies);}
+  return article;
+}
+
+document.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(!(form instanceof HTMLFormElement)||(!form.matches('[data-comment-form]')&&!form.matches('[data-reply-form]')))return;
+  event.preventDefault();
+  const input=form.querySelector('textarea[name="body"]'),button=form.querySelector('button[type="submit"]'),status=form.querySelector('[data-comment-status]'),comments=document.querySelector('#recipe-comments');
+  if(!input||!button||!comments)return;
+  if(!input.value.trim()){input.focus();return;}
+  const previousText=button.textContent;button.disabled=true;button.textContent='Posting…';if(status){status.textContent='';status.classList.remove('text-danger');}
+  try{
+    const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
+    const responseText=await response.text();let result={};try{result=JSON.parse(responseText);}catch{}
+    if(!response.ok||!result.comment)throw new Error(readableError(result.error,response.status===429?responseText:'The comment could not be posted. Please try again.'));
+    const parentId=form.querySelector('[name="parent_comment_id"]')?.value;
+    if(parentId){
+      const parent=comments.querySelector(`[data-comment-id="${CSS.escape(parentId)}"]`);if(!parent)throw new Error('Reply posted, but the comment list could not update. Refresh to see it.');
+      let replies=parent.querySelector(':scope > .comment-replies');if(!replies){replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';parent.append(replies);}replies.append(makeCommentNode(result.comment,true));
+    }else{comments.querySelector('[data-no-comments]')?.remove();comments.prepend(makeCommentNode(result.comment));}
+    input.value='';if(status)status.textContent=parentId?'Reply posted.':'Comment posted.';
+  }catch(error){if(status){status.textContent=error.message||'The comment could not be posted. Please try again.';status.classList.add('text-danger');}}
+  finally{button.disabled=false;button.textContent=previousText;}
+});
+
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-comment-like],[data-comment-pin]');if(!button)return;
+  const isLike=button.hasAttribute('data-comment-like'),status=button.closest('[data-comment-id]')?.querySelector('[data-comment-action-status]');
+  button.disabled=true;if(status){status.textContent='';status.classList.remove('text-danger');}
+  try{
+    const response=await fetch(button.dataset.url,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','X-CSRF-Token':csrfToken}});
+    const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
+    if(!response.ok)throw new Error(readableError(result.error,'Could not update this comment. Please try again.'));
+    if(isLike){button.setAttribute('aria-pressed',String(result.liked));button.setAttribute('aria-label',result.liked?'Remove your heart':'Heart this comment');button.classList.toggle('btn-danger',result.liked);button.classList.toggle('btn-outline-danger',!result.liked);button.querySelector('[data-like-count]').textContent=result.likeCount;}
+    else{
+      button.dataset.pinned=String(result.pinned);button.setAttribute('aria-pressed',String(result.pinned));button.textContent=result.pinned?'Unpin':'Pin comment';
+      document.querySelectorAll('[data-comment-pin]').forEach(other=>{if(other!==button){other.dataset.pinned='false';other.setAttribute('aria-pressed','false');other.textContent='Pin comment';const otherCard=other.closest('[data-comment-id]');otherCard?.classList.remove('comment-pinned');otherCard?.querySelector('[data-pinned-label]')?.remove();}});
+      const card=button.closest('[data-comment-id]'),header=card?.querySelector('p');card?.classList.toggle('comment-pinned',result.pinned);let badge=header?.querySelector('[data-pinned-label]');if(result.pinned&&!badge){badge=document.createElement('span');badge.className='badge text-bg-warning ms-1';badge.dataset.pinnedLabel='';badge.textContent='Pinned by recipe owner';header?.append(badge);}else if(!result.pinned)badge?.remove();
+      const rootList=document.querySelector('#recipe-comments');if(result.pinned&&card)rootList?.prepend(card);else if(rootList){[...rootList.querySelectorAll(':scope > .comment-card')].sort((a,b)=>new Date(b.dataset.createdAt)-new Date(a.dataset.createdAt)).forEach(item=>rootList.append(item));}
     }
-  });
+    if(status)status.textContent=isLike?(result.liked?'Heart added.':'Heart removed.'):(result.pinned?'Comment pinned.':'Comment unpinned.');
+  }catch(error){if(status){status.textContent=error.message||'Could not update this comment. Please try again.';status.classList.add('text-danger');}}
+  finally{button.disabled=false;}
 });
 
 document.querySelectorAll('[data-share-list]').forEach(button=>button.addEventListener('click',async()=>{const url=button.dataset.url,title=button.dataset.title||'Recipe list',status=button.parentElement.querySelector('[data-list-share-status]');try{if(navigator.share){await navigator.share({title,text:'Check out this recipe list: '+title,url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);if(status)status.textContent='List link copied!';}else{window.prompt('Copy this recipe list link:',url);}}catch(error){if(error.name!=='AbortError')window.prompt('Copy this recipe list link:',url);}}));

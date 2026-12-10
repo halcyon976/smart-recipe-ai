@@ -63,9 +63,22 @@ CREATE TABLE IF NOT EXISTS recipe_comments (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
   body VARCHAR(1000) NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 1000),
+  parent_comment_id BIGINT REFERENCES recipe_comments(id) ON DELETE CASCADE,
+  pinned_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE recipe_comments ADD COLUMN IF NOT EXISTS parent_comment_id BIGINT REFERENCES recipe_comments(id) ON DELETE CASCADE;
+ALTER TABLE recipe_comments ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS recipe_comments_recipe_created_idx ON recipe_comments(recipe_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS recipe_comments_parent_idx ON recipe_comments(parent_comment_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS recipe_comments_one_pinned_idx ON recipe_comments(recipe_id) WHERE pinned_at IS NOT NULL;
+CREATE TABLE IF NOT EXISTS recipe_comment_likes (
+  comment_id BIGINT NOT NULL REFERENCES recipe_comments(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (comment_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS recipe_comment_likes_comment_idx ON recipe_comment_likes(comment_id);
 CREATE TABLE IF NOT EXISTS recipe_reports (
   id BIGSERIAL PRIMARY KEY,
   recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
@@ -141,6 +154,7 @@ ALTER TABLE recipes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE favorites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recipe_ratings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recipe_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE recipe_comment_likes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recipe_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recipe_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE cook_follows ENABLE ROW LEVEL SECURITY;

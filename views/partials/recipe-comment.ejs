@@ -1,0 +1,41 @@
+<article class="comment-card border rounded p-3 <%= isReply?'comment-reply':'' %> <%= !isReply&&comment.pinned_at?'comment-pinned':'' %>" id="comment-<%= comment.id %>" data-comment-id="<%= comment.id %>" data-created-at="<%= comment.created_at %>">
+  <div class="d-flex justify-content-between align-items-start gap-2">
+    <p class="mb-1">
+      <strong><%= comment.author_name %></strong>
+      <span class="small text-muted"><%= new Date(comment.created_at).toLocaleDateString() %></span>
+      <% if (!isReply && comment.pinned_at) { %><span class="badge text-bg-warning ms-1" data-pinned-label>Pinned by recipe owner</span><% } %>
+    </p>
+  </div>
+  <p class="comment-body mb-2"><%= comment.body %></p>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <% if (currentUser) { %>
+      <button class="btn btn-sm <%= comment.liked_by_me?'btn-danger':'btn-outline-danger' %>" type="button" data-comment-like data-url="/recipes/<%= recipe.id %>/comments/<%= comment.id %>/like" aria-pressed="<%= comment.liked_by_me?'true':'false' %>" aria-label="<%= comment.liked_by_me?'Remove your heart':'Heart this comment' %>">
+        <span aria-hidden="true">♥</span> <span data-like-count><%= comment.like_count %></span>
+      </button>
+      <% if (!isReply) { %>
+        <details class="comment-reply-control">
+          <summary class="btn btn-sm btn-outline-secondary">Reply</summary>
+          <form class="mt-2" method="post" action="/recipes/<%= recipe.id %>/comments" data-reply-form>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="parent_comment_id" value="<%= comment.id %>">
+            <label class="visually-hidden" for="reply-body-<%= comment.id %>">Reply to <%= comment.author_name %></label>
+            <textarea class="form-control mb-2" id="reply-body-<%= comment.id %>" name="body" rows="2" maxlength="1000" required placeholder="Write a reply"></textarea>
+            <button class="btn btn-primary btn-sm" type="submit">Post reply</button>
+            <span class="small text-muted ms-2" data-comment-status role="status" aria-live="polite"></span>
+          </form>
+        </details>
+      <% } %>
+    <% } else { %>
+      <span class="small text-muted">♥ <%= comment.like_count %></span>
+    <% } %>
+    <% if (!isReply && currentUser && Number(currentUser.id)===Number(recipe.user_id)) { %>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-comment-pin data-url="/recipes/<%= recipe.id %>/comments/<%= comment.id %>/pin" data-pinned="<%= comment.pinned_at?'true':'false' %>" aria-pressed="<%= comment.pinned_at?'true':'false' %>"><%= comment.pinned_at?'Unpin':'Pin comment' %></button>
+    <% } %>
+    <span class="small text-muted" data-comment-action-status role="status" aria-live="polite"></span>
+  </div>
+  <% if (!isReply && comment.replies?.length) { %>
+    <div class="comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2">
+      <% comment.replies.forEach(reply => { %><%- include('recipe-comment',{comment:reply,recipe,isReply:true}) %><% }) %>
+    </div>
+  <% } %>
+</article>

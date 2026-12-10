@@ -70,6 +70,8 @@ router.post('/profile/delete', auth.requireAuth, security.csrfProtection, a.dele
 
 router.post('/recipes/:id/rating', auth.requireAuth, security.reviewLimiter, security.csrfProtection, r.rate);
 router.post('/recipes/:id/comments', auth.requireAuth, security.reviewLimiter, security.csrfProtection, security.validateComment, r.comment);
+router.post('/recipes/:recipeId/comments/:commentId/like', auth.requireAuth, security.csrfProtection, r.toggleCommentLike);
+router.post('/recipes/:recipeId/comments/:commentId/pin', auth.requireAuth, security.csrfProtection, r.toggleCommentPin);
 router.get('/cooks/:id/followers', p.followers);
 router.get('/cooks/:id/following', p.following);
 router.get('/cooks/:id', p.cookProfile);
