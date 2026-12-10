@@ -204,7 +204,7 @@ async function refreshRecipeComments(){
 
 if(commentsContainer){
   let pollRunning=false;
-  window.setInterval(async()=>{if(pollRunning||document.hidden)return;pollRunning=true;try{await refreshRecipeComments();}finally{pollRunning=false;}},5000);
+  window.setInterval(async()=>{if(pollRunning||document.hidden)return;pollRunning=true;try{await refreshRecipeComments();}finally{pollRunning=false;}},1000);
 }
 
 document.addEventListener('submit',async event=>{
