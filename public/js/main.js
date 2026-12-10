@@ -169,16 +169,16 @@ function syncCommentNode(comment,isReply=false){
   const existing=document.getElementById(`comment-${comment.id}`);
   const card=existing||makeCommentNode(comment,isReply);
   card.dataset.createdAt=comment.created_at;
-  const body=card.querySelector(':scope > .comment-body');if(body)body.textContent=comment.body;
+  const body=card.querySelector(':scope > .comment-body');if(body&&body.textContent!==comment.body)body.textContent=comment.body;
   const header=card.querySelector(':scope > p');
   let pinBadge=card.querySelector('[data-pinned-label]');
   if(!isReply&&comment.pinned_at){card.classList.add('comment-pinned');if(!pinBadge){pinBadge=document.createElement('span');pinBadge.className='badge text-bg-warning ms-1';pinBadge.dataset.pinnedLabel='';pinBadge.textContent='Pinned by recipe owner';(header||card.querySelector('p'))?.append(pinBadge);}}
   else if(!isReply){card.classList.remove('comment-pinned');pinBadge?.remove();}
   const like=card.querySelector('[data-comment-like]');
-  if(like){like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.classList.toggle('btn-danger',Boolean(comment.liked_by_me));like.classList.toggle('btn-outline-danger',!comment.liked_by_me);const count=like.querySelector('[data-like-count]');if(count)count.textContent=Number(comment.like_count)||0;}
-  else{const count=card.querySelector(':scope > div [data-live-heart-count]');if(count)count.textContent=`♥ ${Number(comment.like_count)||0}`;}
-  const pin=card.querySelector('[data-comment-pin]');if(pin){pin.dataset.pinned=String(Boolean(comment.pinned_at));pin.setAttribute('aria-pressed',String(Boolean(comment.pinned_at)));pin.textContent=comment.pinned_at?'Unpin':'Pin comment';}
-  if(!isReply&&Array.isArray(comment.replies)&&comment.replies.length){let replies=card.querySelector(':scope > .comment-replies');if(!replies){replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';card.append(replies);}for(const reply of comment.replies){const isNew=!document.getElementById(`comment-${reply.id}`);replies.append(syncCommentNode(reply,true));if(isNew)knownCommentIds.add(String(reply.id));}}
+  if(like){like.setAttribute('aria-pressed',String(Boolean(comment.liked_by_me)));like.setAttribute('aria-label',comment.liked_by_me?'Remove your heart':'Heart this comment');like.classList.toggle('btn-danger',Boolean(comment.liked_by_me));like.classList.toggle('btn-outline-danger',!comment.liked_by_me);const count=like.querySelector('[data-like-count]');if(count&&count.textContent!==String(Number(comment.like_count)||0))count.textContent=Number(comment.like_count)||0;}
+  else{const count=card.querySelector(':scope > div [data-live-heart-count]');const value=`♥ ${Number(comment.like_count)||0}`;if(count&&count.textContent!==value)count.textContent=value;}
+  const pin=card.querySelector('[data-comment-pin]');if(pin){const label=comment.pinned_at?'Unpin':'Pin comment';pin.dataset.pinned=String(Boolean(comment.pinned_at));pin.setAttribute('aria-pressed',String(Boolean(comment.pinned_at)));if(pin.textContent!==label)pin.textContent=label;}
+  if(!isReply&&Array.isArray(comment.replies)&&comment.replies.length){let replies=card.querySelector(':scope > .comment-replies');if(!replies){replies=document.createElement('div');replies.className='comment-replies border-start ps-3 mt-3 ms-1 d-grid gap-2';card.append(replies);}for(const reply of comment.replies){const isNew=!document.getElementById(`comment-${reply.id}`);const replyCard=syncCommentNode(reply,true);if(isNew){replies.append(replyCard);knownCommentIds.add(String(reply.id));}}}
   return card;
 }
 
@@ -190,11 +190,13 @@ async function refreshRecipeComments(){
     const result=await response.json();if(!Array.isArray(result.comments))return;
     list.querySelector('[data-no-comments]')?.remove();
     const newPeople=[];
+    const orderedCards=[];
     for(const comment of result.comments){
       if(!knownCommentIds.has(String(comment.id))){knownCommentIds.add(String(comment.id));newPeople.push(comment.author_name);}
       for(const reply of comment.replies||[]){if(!knownCommentIds.has(String(reply.id))){knownCommentIds.add(String(reply.id));newPeople.push(reply.author_name);}}
-      list.append(syncCommentNode(comment,false));
+      const isNew=!document.getElementById(`comment-${comment.id}`);const card=syncCommentNode(comment,false);orderedCards.push(card);if(isNew)list.append(card);
     }
+    orderedCards.forEach((card,index)=>{const current=list.querySelectorAll(':scope > .comment-card')[index];if(current!==card)list.insertBefore(card,current||null);});
     const liveStatus=document.querySelector('#comment-live-status');
     if(newPeople.length&&liveStatus){const names=[...new Set(newPeople)];liveStatus.textContent=names.length===1?`${names[0]} added a comment or reply.`:'New comments or replies have arrived.';}
   }catch{
