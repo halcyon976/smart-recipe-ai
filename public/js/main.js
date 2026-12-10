@@ -130,4 +130,63 @@ document.querySelectorAll('form[action^="/recipes/"][action$="/favorite"]').forE
 
 const shareButton=document.querySelector('#share-recipe');if(shareButton)shareButton.addEventListener('click',async()=>{const url=window.location.href,title=shareButton.dataset.title||'Recipe',status=document.querySelector('#share-status');try{if(navigator.share){await navigator.share({title,text:'Try this recipe: '+title,url});status.textContent='';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status.textContent='Recipe link copied!';}else{window.prompt('Copy this recipe link:',url);}}catch(error){if(error.name!=='AbortError'){window.prompt('Copy this recipe link:',url);}}});
 
+document.querySelectorAll('[data-comment-form]').forEach(form=>{
+  const button=form.querySelector('button[type="submit"],button:not([type])');
+  const input=form.querySelector('textarea[name="body"]');
+  const status=form.querySelector('[data-comment-status]');
+  const comments=document.querySelector('#recipe-comments');
+  if(!button||!input||!comments)return;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!input.value.trim()){input.focus();return;}
+    const previousText=button.textContent;
+    button.disabled=true;
+    button.textContent='Posting…';
+    if(status){status.textContent='';status.classList.remove('text-danger');}
+    try{
+      const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
+      const responseText=await response.text();let result={};try{result=JSON.parse(responseText);}catch{}
+      if(!response.ok||!result.comment)throw new Error(readableError(result.error,response.status===429?responseText:'The comment could not be posted. Please try again.'));
+      comments.querySelector('[data-no-comments]')?.remove();
+      const article=document.createElement('article');article.className='border rounded p-3';
+      const heading=document.createElement('p');heading.className='mb-1';
+      const author=document.createElement('strong');author.textContent=result.comment.author_name;
+      const date=document.createElement('span');date.className='small text-muted';
+      const dateValue=new Date(result.comment.created_at);date.textContent=Number.isNaN(dateValue.getTime())?'':` ${dateValue.toLocaleDateString()}`;
+      heading.append(author,date);
+      const body=document.createElement('p');body.className='mb-0';body.textContent=result.comment.body;
+      article.append(heading,body);comments.prepend(article);
+      input.value='';
+      if(status)status.textContent='Comment posted.';
+    }catch(error){
+      if(status){status.textContent=error.message||'The comment could not be posted. Please try again.';status.classList.add('text-danger');}
+    }finally{
+      button.disabled=false;
+      button.textContent=previousText;
+    }
+  });
+});
+
 document.querySelectorAll('[data-share-list]').forEach(button=>button.addEventListener('click',async()=>{const url=button.dataset.url,title=button.dataset.title||'Recipe list',status=button.parentElement.querySelector('[data-list-share-status]');try{if(navigator.share){await navigator.share({title,text:'Check out this recipe list: '+title,url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);if(status)status.textContent='List link copied!';}else{window.prompt('Copy this recipe list link:',url);}}catch(error){if(error.name!=='AbortError')window.prompt('Copy this recipe list link:',url);}}));
+
+document.querySelectorAll('[data-add-to-list-form]').forEach(form=>{
+  const button=form.querySelector('button');
+  const select=form.querySelector('select[name="list_id"]');
+  const status=form.querySelector('[data-list-add-status]');
+  if(!button||!select||!status)return;
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!select.value){select.focus();return;}
+    const listName=select.selectedOptions[0]?.textContent?.trim()||'your list';
+    const originalText=button.textContent;
+    button.disabled=true;button.textContent='Adding…';status.textContent='';status.classList.remove('text-danger');
+    try{
+      const response=await fetch(form.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(form))});
+      const responseText=await response.text();let result={};try{result=JSON.parse(responseText);}catch{}
+      if(!response.ok||typeof result.added!=='boolean')throw new Error(readableError(result.error,response.status===429?responseText:'Could not add this recipe to the list. Please try again.'));
+      status.textContent=result.added?`Added to “${listName}”.`:`Already in “${listName}”.`;
+      if(result.added)select.value='';
+    }catch(error){status.textContent=error.message||'Could not add this recipe to the list. Please try again.';status.classList.add('text-danger');}
+    finally{button.disabled=false;button.textContent=originalText;}
+  });
+});
