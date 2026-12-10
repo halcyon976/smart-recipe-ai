@@ -74,14 +74,39 @@ if(recipeForm){
     const originalText=submitButton?.textContent;
     if(submitButton){submitButton.disabled=true;submitButton.textContent='Saving recipe…';}
     try{
-      const response=await fetch(recipeForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(recipeForm)});
+      const videoInput=recipeForm.querySelector('input[name="video"]');
+      const selectedVideo=videoInput?.files?.[0];
+      const videoStatus=recipeForm.querySelector('#video-upload-status');
+      const removeVideo=recipeForm.querySelector('#remove-video');
+      if(selectedVideo){
+        if(selectedVideo.size>45*1024*1024)throw new Error('Video too large. Choose a video under 45 MB.');
+        if(!['video/mp4','video/webm','video/quicktime'].includes(selectedVideo.type))throw new Error('Choose an MP4, WebM, or MOV video.');
+        const config={url:recipeForm.dataset.storageUrl,key:recipeForm.dataset.storageKey};
+        if(!config.url||!config.key)throw new Error('Video storage is not configured yet. Add the Supabase publishable key to the hosting settings.');
+        if(submitButton)submitButton.textContent='Preparing video upload…';
+        if(videoStatus)videoStatus.textContent='Preparing secure upload…';
+        const ticketResponse=await fetch('/api/recipe-video-upload-url',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({mimeType:selectedVideo.type,size:selectedVideo.size})});
+        const ticketBody=await ticketResponse.text();let ticket={};try{ticket=JSON.parse(ticketBody);}catch{}
+        if(!ticketResponse.ok)throw new Error(readableError(ticket.error,'Could not prepare the video upload. Please try again.'));
+        if(videoStatus)videoStatus.textContent='Uploading video to Supabase…';
+        if(submitButton)submitButton.textContent='Uploading video…';
+        const uploadResponse=await fetch(ticket.uploadUrl,{method:'PUT',headers:{'Content-Type':selectedVideo.type,'apikey':config.key,'Authorization':`Bearer ${config.key}`,'x-upsert':'false'},body:selectedVideo});
+        if(!uploadResponse.ok)throw new Error('The video could not be uploaded. Check that the recipe_videos bucket allows this video type and files up to 45 MB.');
+        recipeForm.querySelector('#video-path').value=ticket.path;
+        if(removeVideo)removeVideo.checked=false;
+        if(videoStatus)videoStatus.textContent='Video uploaded. Saving recipe…';
+      }
+      const formData=new FormData(recipeForm);
+      formData.delete('video');
+      const response=await fetch(recipeForm.action,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:formData});
       const body=await response.text();let result={};try{result=JSON.parse(body);}catch{}
       if(response.ok&&result.redirect){window.location.assign(result.redirect);return;}
       const tooLarge=response.status===413||/REQUEST_ENTITY_TOO_LARGE|FUNCTION_PAYLOAD_TOO_LARGE|Payload Too Large/i.test(body);
       recipeMessage.textContent=tooLarge?'Image too large. Choose an image under 5 MB.':readableError(result.error,response.status===403?'This form expired. Refresh the page and try again.':response.status===429?body||'Too many submissions. Please try again later.':'The recipe could not be saved. Check that the photo is a JPG, PNG, WebP, or GIF under 5 MB, then review the recipe details and try again.');
       recipeMessage.classList.remove('d-none');
-    }catch{
-      recipeMessage.textContent='Could not reach the website. Your recipe details are still here; please try again.';recipeMessage.classList.remove('d-none');
+    }catch(error){
+      const videoStatus=recipeForm.querySelector('#video-upload-status');if(videoStatus)videoStatus.textContent='';
+      recipeMessage.textContent=error.message||'Could not reach the website. Your recipe details are still here; please try again.';recipeMessage.classList.remove('d-none');
     }finally{
       if(submitButton){submitButton.disabled=false;submitButton.textContent=originalText;}
     }
@@ -104,3 +129,5 @@ document.querySelectorAll('form[action^="/recipes/"][action$="/favorite"]').forE
 });
 
 const shareButton=document.querySelector('#share-recipe');if(shareButton)shareButton.addEventListener('click',async()=>{const url=window.location.href,title=shareButton.dataset.title||'Recipe',status=document.querySelector('#share-status');try{if(navigator.share){await navigator.share({title,text:'Try this recipe: '+title,url});status.textContent='';}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status.textContent='Recipe link copied!';}else{window.prompt('Copy this recipe link:',url);}}catch(error){if(error.name!=='AbortError'){window.prompt('Copy this recipe link:',url);}}});
+
+document.querySelectorAll('[data-share-list]').forEach(button=>button.addEventListener('click',async()=>{const url=button.dataset.url,title=button.dataset.title||'Recipe list',status=button.parentElement.querySelector('[data-list-share-status]');try{if(navigator.share){await navigator.share({title,text:'Check out this recipe list: '+title,url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);if(status)status.textContent='List link copied!';}else{window.prompt('Copy this recipe list link:',url);}}catch(error){if(error.name!=='AbortError')window.prompt('Copy this recipe list link:',url);}}));

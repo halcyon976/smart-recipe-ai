@@ -31,6 +31,14 @@ function supabaseStorageConfig() {
   return { url, key, bucket };
 }
 
+function supabaseVideoConfig() {
+  const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const bucket = process.env.SUPABASE_VIDEO_STORAGE_BUCKET || 'recipe_videos';
+  if (!url || !key) throw new Error('Recipe video storage is not configured.');
+  return { url, key, bucket };
+}
+
 function storageHeaders(key, json = false) {
   return {
     apikey: key,
@@ -107,4 +115,71 @@ exports.removeImage = async (imagePath) => {
     body: JSON.stringify({ prefixes: [objectPath] })
   });
   if (!response.ok) console.error('Supabase photo cleanup failed:', response.status);
+};
+
+const videoExtensions = new Map([['video/mp4', 'mp4'], ['video/webm', 'webm'], ['video/quicktime', 'mov']]);
+exports.createVideoUploadUrl = async (userId, mimeType, size) => {
+  const extension = videoExtensions.get(mimeType);
+  if (!extension) throw Object.assign(new Error('Choose an MP4, WebM, or MOV video.'), { code: 'INVALID_VIDEO_TYPE' });
+  if (!Number.isSafeInteger(size) || size < 1 || size > 45 * 1024 * 1024) {
+    throw Object.assign(new Error('Choose a video smaller than 45 MB.'), { code: 'LIMIT_FILE_SIZE' });
+  }
+  const { url, key, bucket } = supabaseVideoConfig();
+  const objectPath = `${userId}/${crypto.randomUUID()}.${extension}`;
+  const encodedPath = objectPath.split('/').map(encodeURIComponent).join('/');
+  const endpoint = `${url}/storage/v1/object/upload/sign/${encodeURIComponent(bucket)}/${encodedPath}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: storageHeaders(key, true),
+    body: JSON.stringify({ upsert: false })
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) {
+    console.error('Supabase video upload URL request failed:', response.status);
+    throw new Error('Could not prepare video storage. Check the Supabase video bucket setup.');
+  }
+  let signedPath = data.url || data.signedURL || `/object/upload/sign/${encodeURIComponent(bucket)}/${encodedPath}`;
+  if (signedPath.startsWith('http')) return { uploadUrl: signedPath, path: objectPath };
+  if (signedPath.startsWith('/storage/v1/')) signedPath = signedPath.slice('/storage/v1'.length);
+  const uploadUrl = `${url}/storage/v1${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
+  if (!uploadUrl.includes('token=')) throw new Error('Supabase did not return a valid upload link.');
+  return { uploadUrl, path: objectPath };
+};
+
+exports.getVideoUrl = async (objectPath) => {
+  if (!objectPath) return null;
+  try {
+    const { url, key, bucket } = supabaseVideoConfig();
+    const encodedPath = String(objectPath).split('/').map(encodeURIComponent).join('/');
+    const response = await fetch(`${url}/storage/v1/object/sign/${encodeURIComponent(bucket)}/${encodedPath}`, {
+      method: 'POST',
+      headers: storageHeaders(key, true),
+      body: JSON.stringify({ expiresIn: 3600 })
+    });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok || !(data.signedURL || data.signedUrl)) {
+      console.error('Supabase video playback URL request failed:', response.status);
+      return null;
+    }
+    let signedPath = data.signedURL || data.signedUrl;
+    if (signedPath.startsWith('http')) return signedPath;
+    if (signedPath.startsWith('/storage/v1/')) signedPath = signedPath.slice('/storage/v1'.length);
+    return `${url}/storage/v1${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
+  } catch (error) {
+    console.error('Supabase video playback URL request failed:', error.message);
+    return null;
+  }
+};
+
+exports.removeVideo = async (objectPath) => {
+  if (!objectPath) return;
+  const { url, key, bucket } = supabaseVideoConfig();
+  const response = await fetch(`${url}/storage/v1/object/${encodeURIComponent(bucket)}`, {
+    method: 'DELETE',
+    headers: storageHeaders(key, true),
+    body: JSON.stringify({ prefixes: [objectPath] })
+  });
+  if (!response.ok) console.error('Supabase video cleanup failed:', response.status);
 };

@@ -1,0 +1,2 @@
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS servings INTEGER CHECK (servings BETWEEN 1 AND 100);
+ALTER TABLE recipes ADD COLUMN IF NOT EXISTS calories_per_serving INTEGER CHECK (calories_per_serving BETWEEN 0 AND 5000);

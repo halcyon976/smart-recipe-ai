@@ -28,18 +28,26 @@ A beginner-friendly recipe sharing app built with Express, EJS, Bootstrap, vanil
 | `GEMINI_API_KEY` | Optional server-only Google Gemini API key |
 | `PORT` | Optional web server port (defaults to 3000) |
 | `DATABASE_SSL` | Optional: set to `true` for hosted PostgreSQL requiring SSL |
+| `SUPABASE_URL` | Supabase project URL used by Storage |
+| `SUPABASE_SECRET_KEY` | Server-only key used to create signed video upload/playback links and clean up files |
+| `SUPABASE_PUBLISHABLE_KEY` | Public Supabase key used by the browser to upload directly with a signed link |
+| `SUPABASE_STORAGE_BUCKET` | Optional photo bucket name; defaults to `recipe_images` |
+| `SUPABASE_VIDEO_STORAGE_BUCKET` | Optional private video bucket name; defaults to `recipe_videos` |
+| `SUPPORT_EMAIL` | Email address shown on the Contact page |
 
 ## Database
 
 `schema.sql` creates `users`, `recipes`, `favorites`, `recipe_history`, and `chat_messages`, with primary keys, foreign keys, and useful indexes. Session data is stored in PostgreSQL using `connect-pg-simple`. The schema and models use plain SQL through `pg`.
 
-For an existing hosted database, run `migration_recipe_photo_credits.sql` once before deploying the Openverse recipe-photo feature. It adds the photo source and license fields used to preserve credits when a generated recipe is saved.
+For an existing database already initialized with `schema.sql`, run `migration_pending_features.sql` once in Supabase. It combines the pending food preferences, recipe visibility and nutrition, ratings/comments, cook follows, recipe lists, moderation reports, photo credits, and video database changes. It is safe to rerun. This file does not create the base application tables.
+
+For video uploads, also create a **private** Supabase Storage bucket named `recipe_videos`, allow only `video/mp4`, `video/webm`, and `video/quicktime`, and set its maximum file size to 45 MB. The browser sends video bytes directly to Supabase through a short-lived signed upload URL; private playback links are also signed and expire after one hour.
 
 ## Features
 
 - Signup, login, logout, password hashing, and protected pages
 - Search recipes by text/ingredient with cuisine, difficulty, and cooking-time filters
-- Recipe creation, editing, deletion, and image upload (5 MB maximum; JPG, PNG, WebP, GIF)
+- Recipe creation, editing, deletion, image upload (5 MB maximum), and optional recipe video upload (45 MB maximum; MP4, WebM, MOV)
 - Personal recipes, saved favorites, profile editing, and recently viewed recipes
 - Gemini recipe generation and cooking chat through backend-only API endpoints
 - Helpful mock AI responses when `GEMINI_API_KEY` is unset
@@ -50,7 +58,7 @@ For an existing hosted database, run `migration_recipe_photo_credits.sql` once b
 - Passwords are stored as bcrypt hashes; SQL queries use parameters; recipe edits/deletes are limited to the owning account.
 - Session contents live server-side in PostgreSQL. The browser receives only an opaque session cookie. Production requires `DATABASE_URL` and a random `SESSION_SECRET` of at least 32 characters, and uses an HTTPS-only `__Host-` cookie.
 - Browser form changes require a session CSRF token. Login, signup, AI, and photo upload requests have basic per-process rate limits. Helmet supplies security headers and a content policy.
-- Uploads are limited to 5 MB and checked against image file signatures. Uploaded recipe photos are public files, so do not upload private pictures.
+- Recipe photos are limited to 5 MB and checked against image file signatures. Uploaded recipe photos are public files, so do not upload private pictures. Recipe videos are stored in a separate private bucket, limited to 45 MB, and served using expiring signed links.
 - Chat messages are stored in PostgreSQL. Gemini receives the cooking question or ingredient list. With Google’s free API tier, prompts may be used to improve Google products; do not submit private information.
 - This is a college project, not a formal security-reviewed production service. It has not been load-tested. Before serving real users, configure HTTPS, backups, a production database, durable image storage, account recovery/deletion policies, and centralized rate-limit storage if using multiple app instances.
 

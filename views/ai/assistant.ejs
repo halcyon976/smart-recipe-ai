@@ -1,2 +1,13 @@
 <!-- Cooking help chat interface. -->
-<span class="eyebrow">HERE TO HELP</span><h1>Cooking assistant</h1><p class="text-muted">Ask about substitutions, fixes, or cooking techniques.</p><div class="chat-panel"><div id="chat-log" class="chat-log" aria-live="polite"><div class="chat-bubble assistant">Hi! What are you cooking today?</div></div><form id="chat-form" class="d-flex gap-2 mt-3"><input id="chat-message" class="form-control" maxlength="1000" placeholder="Ask a cooking question..." required><button class="btn btn-primary">Send</button></form></div><script src="/js/ai.js"></script>
+<span class="eyebrow">HERE TO HELP</span><h1>Cooking assistant</h1><p class="text-muted">Ask about substitutions, fixes, or cooking techniques.</p>
+<div class="chat-panel">
+  <div id="chat-log" class="chat-log" aria-live="polite"><div class="chat-bubble assistant">Hi! What are you cooking today?</div></div>
+  <form id="chat-form" class="d-flex gap-2 mt-3"><input id="chat-message" class="form-control" maxlength="1000" placeholder="Ask a cooking question..." required><button class="btn btn-primary">Send</button></form>
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Voice controls">
+    <button id="handsfree-toggle" class="btn btn-outline-primary" type="button">🎙 Start hands-free</button>
+    <button id="handsfree-stop" class="btn btn-outline-secondary" type="button" disabled>Stop</button>
+    <span id="voice-status" class="small text-muted" role="status" aria-live="polite">Type a question or start hands-free.</span>
+  </div>
+  <p class="small text-muted mt-2 mb-0">Voice input uses your browser’s speech recognition. Your browser may send audio to its speech service to turn it into text.</p>
+</div>
+<script src="/js/ai.js"></script>
