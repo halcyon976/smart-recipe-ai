@@ -1,1 +1,59 @@
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4"><div><span class="eyebrow">MODERATION</span><h1>Recipe reports</h1></div><form method="get" action="/admin/reports"><label class="form-label" for="report-status">Show reports</label><select class="form-select" id="report-status" name="status" onchange="this.form.submit()"><option value="pending" <%= status==='pending'?'selected':'' %>>Pending</option><option value="dismissed" <%= status==='dismissed'?'selected':'' %>>Dismissed</option><option value="removed" <%= status==='removed'?'selected':'' %>>Removed</option></select></form></div><% if(reports.length){ %><div class="d-grid gap-3"><% reports.forEach(report=>{ %><article class="form-panel"><div class="d-flex justify-content-between flex-wrap gap-2"><div><h2 class="h5"><%= report.recipe_title %></h2><p class="small text-muted mb-2">Reason: <%= report.reason %> · Reported by <%= report.reporter_name||'Deleted account' %> · <%= new Date(report.created_at).toLocaleString() %></p><% if(report.details){ %><p><%= report.details %></p><% } %></div><span class="badge text-bg-secondary align-self-start"><%= report.status %></span></div><% if(status==='pending'){ %><div class="d-flex gap-2"><form method="post" action="/admin/reports/<%= report.id %>/dismiss"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-outline-secondary btn-sm">Dismiss report</button></form><form method="post" action="/admin/reports/<%= report.id %>/remove" data-confirm="Remove this recipe and its photo? This cannot be undone."><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-danger btn-sm">Remove recipe</button></form></div><% } %></article><% }) %></div><% }else{ %><div class="empty-state"><h2>No <%= status %> reports</h2><p>When users report a recipe, it will appear here.</p></div><% } %>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <span class="eyebrow">MODERATION</span>
+    <h1>Recipe reports</h1>
+  </div>
+</div>
+
+<nav class="nav nav-pills mb-4" aria-label="Report status filters">
+  <% [['pending','Pending'],['dismissed','Dismissed'],['removed','Removed']].forEach(([value,label]) => { %>
+    <a class="nav-link <%= status===value?'active':'' %>" href="/admin/reports?status=<%= value %>" <%= status===value?'aria-current="page"':'' %>>
+      <%= label %> <span class="badge rounded-pill text-bg-light"><%= counts[value] %></span>
+    </a>
+  <% }) %>
+</nav>
+
+<% if (reports.length) { %>
+  <div class="d-grid gap-3">
+    <% reports.forEach(report => { %>
+      <article class="form-panel">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+          <div>
+            <h2 class="h5"><%= report.recipe_title %></h2>
+            <p class="small text-muted mb-2">Reason: <%= report.reason %> · Reported by <%= report.reporter_name||'Deleted account' %> · <%= new Date(report.created_at).toLocaleString() %></p>
+            <% if (report.details) { %><p><%= report.details %></p><% } %>
+            <% if (report.reviewed_at) { %>
+              <p class="small text-muted mb-0">Reviewed <%= new Date(report.reviewed_at).toLocaleString() %><% if (report.reviewer_name) { %> by <%= report.reviewer_name %><% } %></p>
+            <% } %>
+          </div>
+          <span class="badge text-bg-secondary align-self-start"><%= report.status %></span>
+        </div>
+        <% if (status==='pending') { %>
+          <div class="d-flex gap-2 mt-3">
+            <form method="post" action="/admin/reports/<%= report.id %>/dismiss">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-outline-secondary btn-sm">Dismiss report</button>
+            </form>
+            <form method="post" action="/admin/reports/<%= report.id %>/remove" data-confirm="Remove this recipe and its photo or video? This cannot be undone.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-danger btn-sm">Remove recipe</button>
+            </form>
+          </div>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center gap-3 mt-4">
+    <span class="small text-muted">Showing <%= (currentPage-1)*pageSize+1 %>–<%= Math.min(currentPage*pageSize,total) %> of <%= total %></span>
+    <div class="d-flex gap-2">
+      <% if (currentPage>1) { %><a class="btn btn-outline-secondary btn-sm" href="/admin/reports?status=<%= status %>&amp;page=<%= currentPage-1 %>">Newer reports</a><% } %>
+      <% if (currentPage<pageCount) { %><a class="btn btn-outline-secondary btn-sm" href="/admin/reports?status=<%= status %>&amp;page=<%= currentPage+1 %>">Older reports</a><% } %>
+    </div>
+  </div>
+<% } else { %>
+  <div class="empty-state">
+    <h2>No <%= status %> reports</h2>
+    <p><%= status==='pending'?'New recipe reports will appear here.':status==='dismissed'?'Reports you dismiss will be kept here for reference.':'Reports for recipes you remove will be kept here for reference.' %></p>
+  </div>
+<% } %>

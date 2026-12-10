@@ -4,7 +4,7 @@
   <% if(currentUser&&Number(recipe.user_id)!==Number(currentUser.id)){ %>
     <form class="d-flex flex-wrap gap-2 align-items-end mb-4" method="post" action="/recipes/<%= recipe.id %>/rating">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div><label class="form-label" for="rating">Your rating</label><select class="form-select" id="rating" name="rating" required><option value="">Choose stars</option><% [5,4,3,2,1].forEach(value=>{ %><option value="<%= value %>" <%= Number(review.user_rating)===value?'selected':'' %>><%= value %> star<%= value===1?'':'s' %></option><% }) %></select></div>
+      <fieldset class="rating-fieldset"><legend class="form-label">Your rating</legend><div class="rating-stars" role="radiogroup" aria-label="Choose from one to five stars"><% [5,4,3,2,1].forEach(value=>{ %><input type="radio" id="rating-<%= value %>" name="rating" value="<%= value %>" aria-label="<%= value %> star<%= value===1?'':'s' %>" <%= Number(review.user_rating)===value?'checked':'' %> required><label for="rating-<%= value %>" title="<%= value %> star<%= value===1?'':'s' %>">★</label><% }) %></div></fieldset>
       <button class="btn btn-outline-primary">Save rating</button>
     </form>
   <% }else if(!currentUser){ %><p><a href="/login">Log in</a> to rate or comment.</p><% } %>
